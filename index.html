@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cap Rate, NOI &amp; Cost Segregation Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#10221c;
+    --paper:#f4f1e8;
+    --card:#fbfaf4;
+    --line:#d8d2c0;
+    --green:#1f5c43;
+    --green-deep:#123b2a;
+    --gold:#c08a2d;
+    --gold-soft:#e8d9b5;
+    --rust:#9a4521;
+    --muted:#6b7269;
+    --shadow:0 1px 0 #fff inset, 0 2px 8px rgba(18,59,42,.06), 0 12px 30px rgba(18,59,42,.07);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 12% -8%, #fff8e9 0%, transparent 55%),
+      radial-gradient(1000px 700px at 100% 0%, #eef3ec 0%, transparent 50%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Spline Sans', sans-serif;
+    line-height:1.5;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 24px 80px;}
+
+  header.masthead{
+    border-bottom:2px solid var(--ink);
+    padding-bottom:20px;margin-bottom:8px;
+    display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  }
+  .brand{display:flex;flex-direction:column;gap:2px;}
+  .kicker{
+    font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.32em;
+    text-transform:uppercase;color:var(--gold);font-weight:600;
+  }
+  h1{
+    font-family:'Fraunces',serif;font-weight:600;font-size:clamp(30px,5vw,46px);
+    line-height:1.02;margin:2px 0 0;letter-spacing:-.01em;
+  }
+  .tag{font-size:13px;color:var(--muted);max-width:340px;text-align:right;}
+
+  .tabs{display:flex;gap:6px;margin:28px 0 22px;flex-wrap:wrap;}
+  .tab{
+    font-family:'Spline Sans Mono',monospace;font-size:12.5px;letter-spacing:.04em;
+    padding:10px 16px;border:1.5px solid var(--line);background:transparent;
+    border-radius:999px;cursor:pointer;color:var(--muted);transition:.18s;font-weight:500;
+  }
+  .tab:hover{border-color:var(--green);color:var(--green);}
+  .tab.active{background:var(--green-deep);border-color:var(--green-deep);color:#f4f1e8;}
+
+  .panel{display:none;animation:rise .4s cubic-bezier(.2,.7,.2,1);}
+  .panel.active{display:block;}
+  @keyframes rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:760px){.grid{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:24px;box-shadow:var(--shadow);
+  }
+  .card h2{
+    font-family:'Fraunces',serif;font-weight:600;font-size:20px;margin:0 0 4px;
+  }
+  .card .sub{font-size:13px;color:var(--muted);margin-bottom:18px;}
+
+  label{display:block;margin-bottom:14px;}
+  label .lbl{
+    display:block;font-size:12px;font-weight:600;letter-spacing:.02em;
+    text-transform:uppercase;color:var(--green);margin-bottom:5px;
+    font-family:'Spline Sans Mono',monospace;
+  }
+  .field{position:relative;}
+  .field .prefix,.field .suffix{
+    position:absolute;top:50%;transform:translateY(-50%);
+    color:var(--muted);font-family:'Spline Sans Mono',monospace;font-size:14px;pointer-events:none;
+  }
+  .field .prefix{left:14px;}
+  .field .suffix{right:14px;}
+  input,select{
+    width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;
+    font-family:'Spline Sans Mono',monospace;font-size:15px;background:#fff;color:var(--ink);
+    transition:.15s;
+  }
+  input.has-prefix{padding-left:28px;}
+  input.has-suffix{padding-right:34px;}
+  input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(31,92,67,.12);}
+
+  .result{
+    margin-top:4px;background:linear-gradient(160deg,var(--green-deep),var(--green));
+    color:#f4f1e8;border-radius:14px;padding:22px 24px;position:relative;overflow:hidden;
+  }
+  .result::after{
+    content:"";position:absolute;right:-30px;top:-30px;width:140px;height:140px;
+    background:radial-gradient(circle,rgba(192,138,45,.4),transparent 70%);
+  }
+  .result .rlbl{
+    font-family:'Spline Sans Mono',monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;opacity:.8;
+  }
+  .result .rval{
+    font-family:'Fraunces',serif;font-weight:600;font-size:clamp(34px,6vw,48px);
+    line-height:1;margin-top:6px;letter-spacing:-.01em;
+  }
+  .result .rnote{font-size:12.5px;opacity:.82;margin-top:8px;}
+
+  .breakdown{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;}
+  .row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;font-size:14px;}
+  .row .k{color:var(--muted);}
+  .row .v{font-family:'Spline Sans Mono',monospace;font-weight:500;}
+  .row.total{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;font-weight:600;}
+  .row.total .v{color:var(--green);font-size:15px;}
+
+  .pill-range{display:flex;gap:8px;margin-top:14px;}
+  .pill{
+    flex:1;text-align:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 8px;
+  }
+  .pill.mid{border-color:var(--gold);background:linear-gradient(180deg,#fffdf6,#fbf3df);}
+  .pill .pk{font-family:'Spline Sans Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .pill .pv{font-family:'Fraunces',serif;font-weight:600;font-size:20px;margin-top:4px;}
+  .pill.mid .pv{color:var(--rust);}
+
+  .note{
+    font-size:12px;color:var(--muted);line-height:1.5;margin-top:16px;
+    border-left:3px solid var(--gold-soft);padding-left:12px;
+  }
+  .note strong{color:var(--rust);}
+
+  details.sources{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
+  details.sources summary{
+    cursor:pointer;padding:14px 18px;font-family:'Spline Sans Mono',monospace;
+    font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--green);font-weight:600;
+  }
+  details.sources[open] summary{border-bottom:1px solid var(--line);}
+  details.sources .src-body{padding:14px 18px;font-size:13px;color:var(--muted);}
+  details.sources a{color:var(--green);text-decoration:none;border-bottom:1px solid var(--gold-soft);}
+  details.sources li{margin-bottom:8px;}
+
+  footer{
+    margin-top:48px;border-top:1px solid var(--line);padding-top:18px;
+    font-size:11.5px;color:var(--muted);font-family:'Spline Sans Mono',monospace;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="brand">
+      <span class="kicker">Commercial Real Estate · Underwriting Toolkit</span>
+      <h1>Cap Rate &amp; NOI Calculator</h1>
+    </div>
+    <p class="tag">Solve cap rate, back into NOI, and estimate a cost segregation reclassification range by building type.</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="cap" role="tab">Cap Rate</button>
+    <button class="tab" data-tab="noi" role="tab">NOI from Cap Rate</button>
+    <button class="tab" data-tab="seg" role="tab">Cost Segregation</button>
+  </nav>
+
+  <!-- CAP RATE -->
+  <section class="panel active" id="cap">
+    <div class="grid">
+      <div class="card">
+        <h2>Cap Rate</h2>
+        <p class="sub">Cap rate = Net Operating Income ÷ Property Value.</p>
+        <label>
+          <span class="lbl">Net Operating Income (annual)</span>
+          <div class="field"><span class="prefix">$</span>
+            <input class="has-prefix" type="text" inputmode="decimal" id="cap_noi" placeholder="120,000">
+          </div>
+        </label>
+        <label>
+          <span class="lbl">Property value / sales price</span>
+          <div class="field"><span class="prefix">$</span>
+            <input class="has-prefix" type="text" inputmode="decimal" id="cap_value" placeholder="2,000,000">
+          </div>
+        </label>
+        <p class="note">NOI is income after operating expenses but <strong>before</strong> debt service, income tax, and depreciation.</p>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <p class="sub">Updates as you type.</p>
+        <div class="result">
+          <div class="rlbl">Capitalization Rate</div>
+          <div class="rval" id="cap_out">—</div>
+          <div class="rnote" id="cap_note">Enter NOI and value.</div>
+        </div>
+        <div class="breakdown">
+          <div class="row"><span class="k">Annual NOI</span><span class="v" id="cap_b_noi">—</span></div>
+          <div class="row"><span class="k">Property value</span><span class="v" id="cap_b_val">—</span></div>
+          <div class="row total"><span class="k">Implied cap rate</span><span class="v" id="cap_b_rate">—</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOI -->
+  <section class="panel" id="noi">
+    <div class="grid">
+      <div class="card">
+        <h2>NOI from Cap Rate</h2>
+        <p class="sub">NOI = Cap Rate × Sales Price.</p>
+        <label>
+          <span class="lbl">Cap rate</span>
+          <div class="field"><span class="suffix">%</span>
+            <input class="has-suffix" type="text" inputmode="decimal" id="noi_rate" placeholder="6.0">
+          </div>
+        </label>
+        <label>
+          <span class="lbl">Sales price</span>
+          <div class="field"><span class="prefix">$</span>
+            <input class="has-prefix" type="text" inputmode="decimal" id="noi_price" placeholder="2,000,000">
+          </div>
+        </label>
+        <p class="note">Useful for back-solving the income a deal must produce to justify an asking price at a target cap rate.</p>
+      </div>
+      <div class="card">
+        <h2>Result</h2>
+        <p class="sub">Updates as you type.</p>
+        <div class="result">
+          <div class="rlbl">Implied Net Operating Income</div>
+          <div class="rval" id="noi_out">—</div>
+          <div class="rnote" id="noi_note">Enter cap rate and price.</div>
+        </div>
+        <div class="breakdown">
+          <div class="row"><span class="k">Cap rate</span><span class="v" id="noi_b_rate">—</span></div>
+          <div class="row"><span class="k">Sales price</span><span class="v" id="noi_b_price">—</span></div>
+          <div class="row total"><span class="k">Required annual NOI</span><span class="v" id="noi_b_noi">—</span></div>
+          <div class="row"><span class="k">Monthly NOI</span><span class="v" id="noi_b_month">—</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COST SEG -->
+  <section class="panel" id="seg">
+    <div class="grid">
+      <div class="card">
+        <h2>Cost Segregation Estimate</h2>
+        <p class="sub">Estimates the basis that a study typically reclassifies into 5-, 7-, and 15-year property.</p>
+        <label>
+          <span class="lbl">Sales price / total cost</span>
+          <div class="field"><span class="prefix">$</span>
+            <input class="has-prefix" type="text" inputmode="decimal" id="seg_price" placeholder="2,000,000">
+          </div>
+        </label>
+        <label>
+          <span class="lbl">Land allocation (of price)</span>
+          <div class="field"><span class="suffix">%</span>
+            <input class="has-suffix" type="text" inputmode="decimal" id="seg_land" value="20">
+          </div>
+        </label>
+        <label>
+          <span class="lbl">Building type</span>
+          <select id="seg_type">
+            <option value="warehouse">Warehouse / Distribution</option>
+            <option value="office">Office</option>
+            <option value="manufacturing">Manufacturing</option>
+          </select>
+        </label>
+        <label>
+          <span class="lbl">Building square footage <span style="text-transform:none;color:var(--muted);">(optional)</span></span>
+          <div class="field"><span class="suffix">sq ft</span>
+            <input class="has-suffix" type="text" inputmode="decimal" id="seg_sqft" placeholder="25,000">
+          </div>
+        </label>
+      </div>
+      <div class="card">
+        <h2>Estimated Reclassification</h2>
+        <p class="sub" id="seg_type_label">Warehouse / Distribution</p>
+        <div class="result">
+          <div class="rlbl">Typical reclassified amount</div>
+          <div class="rval" id="seg_out">—</div>
+          <div class="rnote" id="seg_note">Enter price to estimate.</div>
+        </div>
+        <div class="pill-range">
+          <div class="pill"><div class="pk">Low</div><div class="pv" id="seg_low">—</div></div>
+          <div class="pill mid"><div class="pk">Typical</div><div class="pv" id="seg_mid">—</div></div>
+          <div class="pill"><div class="pk">High</div><div class="pv" id="seg_high">—</div></div>
+        </div>
+        <div class="breakdown">
+          <div class="row"><span class="k">Depreciable building basis</span><span class="v" id="seg_b_basis">—</span></div>
+          <div class="row"><span class="k">Reclass range applied</span><span class="v" id="seg_b_range">—</span></div>
+          <div class="row" id="seg_b_psf_row" style="display:none;"><span class="k">Implied reclass per sq ft</span><span class="v" id="seg_b_psf">—</span></div>
+        </div>
+        <p class="note"><strong>Estimate only.</strong> Percentages are applied to building basis (price minus land), not the full price. Actual results require an engineering-based study and vary with construction, finishes, and site improvements. This tool does not calculate tax savings, depreciation schedules, or bonus depreciation.</p>
+      </div>
+    </div>
+
+    <details class="sources">
+      <summary>Sources &amp; reclassification ranges used</summary>
+      <div class="src-body">
+        <p>Ranges below are % of depreciable <em>building basis</em> reclassified into shorter-life (5/7/15-yr) property. The broad industry band across all commercial types is 10–40%.</p>
+        <ul>
+          <li><strong>Warehouse / Distribution:</strong> 15–22% (low / 18% typical / 22% high)</li>
+          <li><strong>Office:</strong> 12–25% (low / 18% typical / 25% high)</li>
+          <li><strong>Manufacturing:</strong> 28–35% (low / 31% typical / 35% high)</li>
+        </ul>
+        <p>Drawn from multiple independent industry sources:</p>
+        <ul>
+          <li><a href="https://freecostseg.com/resources/blog/industrial-warehouse-cost-segregation/" target="_blank" rel="noopener">Modern CFO / FreeCostSeg — 1,800+ industrial study insights</a></li>
+          <li><a href="https://www.kbkg.com/wp-content/uploads/2011/06/2009TXSociety-CostSegregationMay-June.pdf" target="_blank" rel="noopener">KBKG — reclassification % by property type</a></li>
+          <li><a href="https://www.stout.com/en/services/real-estate-valuation/cost-segregation-studies" target="_blank" rel="noopener">Stout — typical 10–40% reclassification</a></li>
+          <li><a href="https://www.mossadams.com/articles/2021/08/cost-segregation-faqs" target="_blank" rel="noopener">Moss Adams — cost segregation FAQs</a></li>
+          <li><a href="https://costsegsmart.com/blog/cost-segregation-percentages-what-to-expect/" target="_blank" rel="noopener">CostSegSmart — realistic rates by type</a></li>
+        </ul>
+        <p style="margin-bottom:0;">Not tax advice. Confirm with a qualified cost segregation engineer and CPA.</p>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <span>Cap Rate · NOI · Cost Seg Toolkit</span>
+    <span>For estimation only — not financial, tax, or legal advice.</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // Verified reclassification ranges (% of building basis) by building type.
+  // Sourced from KBKG, Modern CFO/FreeCostSeg (1,800+ & 8,000+ study datasets),
+  // Stout, Moss Adams, CostSegSmart. See "Sources" panel.
+  var SEG = {
+    warehouse:    {low:0.15, mid:0.18, high:0.22, label:"Warehouse / Distribution"},
+    office:       {low:0.12, mid:0.18, high:0.25, label:"Office"},
+    manufacturing:{low:0.28, mid:0.31, high:0.35, label:"Manufacturing"}
+  };
+
+  function num(v){
+    if(v===null||v===undefined) return NaN;
+    var s=(""+v).replace(/[^0-9.\-]/g,"");
+    if(s===""||s==="-"||s===".") return NaN;
+    return parseFloat(s);
+  }
+  function money(n){
+    if(!isFinite(n)) return "—";
+    return "$"+Math.round(n).toLocaleString("en-US");
+  }
+  function money2(n){
+    if(!isFinite(n)) return "—";
+    return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function pct(n,d){
+    if(!isFinite(n)) return "—";
+    return n.toFixed(d===undefined?2:d)+"%";
+  }
+  // Live thousands-formatting for currency-style inputs
+  function attachGrouping(el){
+    el.addEventListener("input",function(){
+      var caretFromEnd=el.value.length-el.selectionStart;
+      var raw=el.value.replace(/[^0-9.]/g,"");
+      var parts=raw.split(".");
+      var intp=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,",");
+      el.value=parts.length>1?intp+"."+parts[1]:intp;
+      var pos=el.value.length-caretFromEnd;
+      try{el.setSelectionRange(pos,pos);}catch(e){}
+      recalc();
+    });
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(function(t){
+    t.addEventListener("click",function(){
+      document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active");});
+      document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("active");});
+      t.classList.add("active");
+      document.getElementById(t.dataset.tab).classList.add("active");
+    });
+  });
+
+  function recalc(){
+    // --- Cap rate ---
+    var noi=num(document.getElementById("cap_noi").value);
+    var val=num(document.getElementById("cap_value").value);
+    var capOut=document.getElementById("cap_out");
+    if(isFinite(noi)&&isFinite(val)&&val>0){
+      var rate=noi/val*100;
+      capOut.textContent=pct(rate);
+      document.getElementById("cap_note").textContent=
+        "An asset returning "+money(noi)+" on "+money(val)+".";
+      document.getElementById("cap_b_noi").textContent=money(noi);
+      document.getElementById("cap_b_val").textContent=money(val);
+      document.getElementById("cap_b_rate").textContent=pct(rate);
+    }else{
+      capOut.textContent="—";
+      document.getElementById("cap_note").textContent="Enter NOI and value.";
+      document.getElementById("cap_b_noi").textContent="—";
+      document.getElementById("cap_b_val").textContent="—";
+      document.getElementById("cap_b_rate").textContent="—";
+    }
+
+    // --- NOI from cap rate ---
+    var cr=num(document.getElementById("noi_rate").value);
+    var price=num(document.getElementById("noi_price").value);
+    var noiOut=document.getElementById("noi_out");
+    if(isFinite(cr)&&isFinite(price)&&cr>0){
+      var impliedNoi=price*(cr/100);
+      noiOut.textContent=money(impliedNoi);
+      document.getElementById("noi_note").textContent=
+        "Income needed for a "+pct(cr)+" cap at "+money(price)+".";
+      document.getElementById("noi_b_rate").textContent=pct(cr);
+      document.getElementById("noi_b_price").textContent=money(price);
+      document.getElementById("noi_b_noi").textContent=money(impliedNoi);
+      document.getElementById("noi_b_month").textContent=money(impliedNoi/12);
+    }else{
+      noiOut.textContent="—";
+      document.getElementById("noi_note").textContent="Enter cap rate and price.";
+      document.getElementById("noi_b_rate").textContent="—";
+      document.getElementById("noi_b_price").textContent="—";
+      document.getElementById("noi_b_noi").textContent="—";
+      document.getElementById("noi_b_month").textContent="—";
+    }
+
+    // --- Cost seg ---
+    var sp=num(document.getElementById("seg_price").value);
+    var land=num(document.getElementById("seg_land").value);
+    var type=document.getElementById("seg_type").value;
+    var sqft=num(document.getElementById("seg_sqft").value);
+    var conf=SEG[type];
+    document.getElementById("seg_type_label").textContent=conf.label;
+    var segOut=document.getElementById("seg_out");
+    if(isFinite(sp)&&sp>0){
+      var landPct=isFinite(land)?Math.min(Math.max(land,0),100):0;
+      var basis=sp*(1-landPct/100);
+      var lo=basis*conf.low, mi=basis*conf.mid, hi=basis*conf.high;
+      segOut.textContent=money(mi);
+      document.getElementById("seg_note").textContent=
+        conf.label+" · "+pct(conf.low*100,0)+"–"+pct(conf.high*100,0)+" of basis.";
+      document.getElementById("seg_low").textContent=money(lo);
+      document.getElementById("seg_mid").textContent=money(mi);
+      document.getElementById("seg_high").textContent=money(hi);
+      document.getElementById("seg_b_basis").textContent=money(basis);
+      document.getElementById("seg_b_range").textContent=
+        pct(conf.low*100,0)+" – "+pct(conf.high*100,0);
+      var psfRow=document.getElementById("seg_b_psf_row");
+      if(isFinite(sqft)&&sqft>0){
+        psfRow.style.display="flex";
+        document.getElementById("seg_b_psf").textContent=money2(mi/sqft)+" /sq ft";
+      }else{
+        psfRow.style.display="none";
+      }
+    }else{
+      segOut.textContent="—";
+      document.getElementById("seg_note").textContent="Enter price to estimate.";
+      ["seg_low","seg_mid","seg_high","seg_b_basis","seg_b_range"].forEach(function(id){
+        document.getElementById(id).textContent="—";
+      });
+      document.getElementById("seg_b_psf_row").style.display="none";
+    }
+  }
+
+  ["cap_noi","cap_value","noi_price","seg_price"].forEach(function(id){
+    attachGrouping(document.getElementById(id));
+  });
+  ["noi_rate","seg_land","seg_sqft"].forEach(function(id){
+    document.getElementById(id).addEventListener("input",recalc);
+  });
+  document.getElementById("seg_type").addEventListener("change",recalc);
+
+  recalc();
+})();
+</script>
+</body>
+</html>
