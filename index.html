@@ -138,6 +138,20 @@
   }
   .note strong{color:var(--rust);}
 
+  .check{
+    display:flex;align-items:flex-start;gap:11px;margin:4px 0 14px;
+    padding:13px 15px;border:1.5px solid var(--line);border-radius:10px;
+    background:#fff;cursor:pointer;transition:.15s;
+  }
+  .check:hover{border-color:var(--green);}
+  .check.on{border-color:var(--green);background:linear-gradient(180deg,#f6faf6,#eef4ee);}
+  .check input{
+    width:18px;height:18px;margin:1px 0 0;flex:0 0 auto;accent-color:var(--green);cursor:pointer;
+  }
+  .check .ctxt{font-size:13.5px;line-height:1.45;}
+  .check .ctxt b{display:block;font-weight:600;color:var(--green);font-size:13px;letter-spacing:.01em;}
+  .check .ctxt span{color:var(--muted);font-size:12.5px;}
+
   details.sources{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
   details.sources summary{
     cursor:pointer;padding:14px 18px;font-family:'Spline Sans Mono',monospace;
@@ -189,6 +203,16 @@
             <input class="has-prefix" type="text" inputmode="decimal" id="cap_value" placeholder="2,000,000">
           </div>
         </label>
+        <label>
+          <span class="lbl">Building square footage</span>
+          <div class="field"><span class="suffix">sq ft</span>
+            <input class="has-suffix" type="text" inputmode="decimal" id="cap_sqft" placeholder="25,000">
+          </div>
+        </label>
+        <label class="check" id="cap_storm_wrap" for="cap_storm">
+          <input type="checkbox" id="cap_storm">
+          <span class="ctxt"><b>StormChecks Inspection adjustment</b><span>Subtracts $15 per sq ft of repair cost from the property value, then recalculates the cap rate against the same NOI.</span></span>
+        </label>
         <p class="note">NOI is income after operating expenses but <strong>before</strong> debt service, income tax, and depreciation.</p>
       </div>
       <div class="card">
@@ -202,6 +226,8 @@
         <div class="breakdown">
           <div class="row"><span class="k">Annual NOI</span><span class="v" id="cap_b_noi">—</span></div>
           <div class="row"><span class="k">Property value</span><span class="v" id="cap_b_val">—</span></div>
+          <div class="row" id="cap_b_repair_row" style="display:none;"><span class="k">StormChecks repairs (sq ft &times; $15)</span><span class="v" id="cap_b_repair">—</span></div>
+          <div class="row" id="cap_b_adjval_row" style="display:none;"><span class="k">Adjusted value after repairs</span><span class="v" id="cap_b_adjval">—</span></div>
           <div class="row total"><span class="k">Implied cap rate</span><span class="v" id="cap_b_rate">—</span></div>
         </div>
       </div>
@@ -384,23 +410,49 @@
 
   function recalc(){
     // --- Cap rate ---
+    var STORM_PSF=15; // StormChecks repair cost per square foot (fixed)
     var noi=num(document.getElementById("cap_noi").value);
     var val=num(document.getElementById("cap_value").value);
+    var capSqft=num(document.getElementById("cap_sqft").value);
+    var stormOn=document.getElementById("cap_storm").checked;
     var capOut=document.getElementById("cap_out");
-    if(isFinite(noi)&&isFinite(val)&&val>0){
-      var rate=noi/val*100;
+    var repairRow=document.getElementById("cap_b_repair_row");
+    var adjRow=document.getElementById("cap_b_adjval_row");
+    document.getElementById("cap_storm_wrap").classList.toggle("on",stormOn);
+
+    // Repairs require a valid square footage; if the box is on without sqft, ignore the adjustment.
+    var repairs=(stormOn&&isFinite(capSqft)&&capSqft>0)?capSqft*STORM_PSF:0;
+    var adjVal=isFinite(val)?val-repairs:NaN;
+
+    if(isFinite(noi)&&isFinite(adjVal)&&adjVal>0){
+      var rate=noi/adjVal*100;
       capOut.textContent=pct(rate);
-      document.getElementById("cap_note").textContent=
-        "An asset returning "+money(noi)+" on "+money(val)+".";
+      if(repairs>0){
+        document.getElementById("cap_note").textContent=
+          money(noi)+" on "+money(adjVal)+" after "+money(repairs)+" in StormChecks repairs.";
+        repairRow.style.display="flex";
+        adjRow.style.display="flex";
+        document.getElementById("cap_b_repair").textContent="\u2212"+money(repairs);
+        document.getElementById("cap_b_adjval").textContent=money(adjVal);
+      }else{
+        document.getElementById("cap_note").textContent=
+          "An asset returning "+money(noi)+" on "+money(adjVal)+".";
+        repairRow.style.display="none";
+        adjRow.style.display="none";
+      }
       document.getElementById("cap_b_noi").textContent=money(noi);
       document.getElementById("cap_b_val").textContent=money(val);
       document.getElementById("cap_b_rate").textContent=pct(rate);
     }else{
       capOut.textContent="—";
-      document.getElementById("cap_note").textContent="Enter NOI and value.";
+      var msg="Enter NOI and value.";
+      if(stormOn&&(!isFinite(capSqft)||capSqft<=0)){msg="Enter square footage to apply the StormChecks adjustment.";}
+      document.getElementById("cap_note").textContent=msg;
       document.getElementById("cap_b_noi").textContent="—";
       document.getElementById("cap_b_val").textContent="—";
       document.getElementById("cap_b_rate").textContent="—";
+      repairRow.style.display="none";
+      adjRow.style.display="none";
     }
 
     // --- NOI from cap rate ---
@@ -463,13 +515,14 @@
     }
   }
 
-  ["cap_noi","cap_value","noi_price","seg_price"].forEach(function(id){
+  ["cap_noi","cap_value","cap_sqft","noi_price","seg_price"].forEach(function(id){
     attachGrouping(document.getElementById(id));
   });
   ["noi_rate","seg_land","seg_sqft"].forEach(function(id){
     document.getElementById(id).addEventListener("input",recalc);
   });
   document.getElementById("seg_type").addEventListener("change",recalc);
+  document.getElementById("cap_storm").addEventListener("change",recalc);
 
   recalc();
 })();
